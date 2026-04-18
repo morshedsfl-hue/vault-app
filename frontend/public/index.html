@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Vault — Secure Encrypted Storage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#090b10;--surface:#0e1118;--card:#131720;--border:#1e2535;--border2:#2a3348;
+  --accent:#00e5b0;--accent2:#0099ff;--danger:#ff4560;--warn:#ffab00;
+  --text:#e8eaf0;--muted:#6b7694;
+  --mono:'IBM Plex Mono',monospace;--sans:'Syne',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(ellipse 60% 50% at 20% 20%,rgba(0,229,176,.06) 0%,transparent 60%),radial-gradient(ellipse 50% 60% at 80% 80%,rgba(0,153,255,.05) 0%,transparent 60%);pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,176,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,176,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+
+/* Layout */
+.app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:60px;border-bottom:1px solid var(--border);background:rgba(9,11,16,.9);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-weight:600;font-size:1rem;letter-spacing:.05em}
+.logo-icon{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:16px}
+.badge{font-family:var(--mono);font-size:.65rem;padding:3px 8px;border-radius:4px;border:1px solid var(--border2);color:var(--accent);letter-spacing:.08em}
+.user-pill{display:flex;align-items:center;gap:8px;padding:5px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:.8rem;font-family:var(--mono);cursor:pointer;transition:border-color .2s}
+.user-pill:hover{border-color:var(--border2)}
+.avatar{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700;color:#000}
+
+/* Nav */
+nav{display:flex;padding:0 2rem;border-bottom:1px solid var(--border);background:rgba(9,11,16,.6)}
+.tab{padding:.75rem 1.5rem;font-size:.85rem;font-family:var(--mono);font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;display:flex;align-items:center;gap:8px;transition:all .2s;letter-spacing:.04em;text-transform:uppercase}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* Main */
+main{flex:1;padding:2rem;max-width:980px;width:100%;margin:0 auto}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem;margin-bottom:1rem;transition:border-color .2s}
+.card:hover{border-color:var(--border2)}
+.card-title{font-size:.75rem;font-family:var(--mono);font-weight:600;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:1rem;display:flex;align-items:center;gap:8px}
+.card-title::before{content:'';width:3px;height:12px;background:var(--accent);border-radius:2px}
+
+/* Form */
+.field{margin-bottom:1rem}
+label{display:block;font-size:.75rem;font-family:var(--mono);color:var(--muted);margin-bottom:.4rem;letter-spacing:.06em}
+.inp{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.65rem 1rem;color:var(--text);font-family:var(--mono);font-size:.85rem;outline:none;transition:border-color .2s}
+.inp:focus{border-color:var(--accent)}
+.inp::placeholder{color:var(--muted)}
+.inp-wrap{position:relative}
+.eye-btn{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;line-height:1}
+.eye-btn:hover{color:var(--text)}
+
+/* Drop zone */
+.drop-zone{border:1.5px dashed var(--border2);border-radius:8px;padding:2rem 1.5rem;text-align:center;cursor:pointer;transition:all .25s;position:relative;background:rgba(0,229,176,.02)}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:rgba(0,229,176,.05)}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-icon{font-size:1.8rem;margin-bottom:.4rem}
+.drop-text{font-size:.85rem;color:var(--muted);font-family:var(--mono)}
+.drop-sub{font-size:.7rem;color:var(--muted);opacity:.6;margin-top:.2rem}
+.file-selected{color:var(--accent)!important;font-weight:600}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:.7rem 1.4rem;border-radius:8px;font-size:.85rem;font-family:var(--mono);font-weight:600;cursor:pointer;border:none;transition:all .2s;letter-spacing:.04em}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{background:#00ffbf;transform:translateY(-1px)}
+.btn-secondary{background:var(--accent2);color:#fff}
+.btn-secondary:hover{background:#33aaff;transform:translateY(-1px)}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--border2);color:var(--text)}
+.btn-danger{background:rgba(255,69,96,.15);color:var(--danger);border:1px solid rgba(255,69,96,.3)}
+.btn-danger:hover{background:rgba(255,69,96,.25)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
+.btn-full{width:100%;justify-content:center}
+
+/* Progress */
+.progress-wrap{margin-top:.75rem;display:none}
+.progress-wrap.show{display:block}
+.progress-label{font-size:.7rem;font-family:var(--mono);color:var(--muted);margin-bottom:.4rem;display:flex;justify-content:space-between}
+.progress-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width .4s ease;width:0%}
+
+/* Toast */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.9rem 1.2rem;font-family:var(--mono);font-size:.8rem;display:flex;align-items:center;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,.4);transform:translateY(120%);transition:transform .35s cubic-bezier(.34,1.56,.64,1);z-index:999;max-width:340px}
+.toast.show{transform:translateY(0)}
+.toast.success{border-color:rgba(0,229,176,.3);color:var(--accent)}
+.toast.error{border-color:rgba(255,69,96,.3);color:var(--danger)}
+.toast.info{border-color:rgba(0,153,255,.3);color:var(--accent2)}
+
+/* File list */
+.file-list{display:flex;flex-direction:column;gap:.5rem}
+.file-item{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.75rem 1rem;transition:border-color .2s}
+.file-item:hover{border-color:var(--border2)}
+.file-icon{width:36px;height:36px;border-radius:6px;background:rgba(0,229,176,.08);border:1px solid rgba(0,229,176,.15);display:flex;align-items:center;justify-content:center;font-size:.6rem;font-family:var(--mono);font-weight:700;color:var(--accent);flex-shrink:0;text-transform:uppercase}
+.file-info{flex:1;min-width:0}
+.file-name{font-size:.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-meta{font-size:.7rem;font-family:var(--mono);color:var(--muted);margin-top:2px}
+.file-actions{display:flex;gap:6px;flex-shrink:0}
+.icon-btn{width:32px;height:32px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.9rem;transition:all .2s}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,229,176,.08)}
+.icon-btn.del:hover{border-color:var(--danger);color:var(--danger);background:rgba(255,69,96,.08)}
+.lock-badge{display:inline-flex;align-items:center;gap:4px;font-size:.65rem;font-family:var(--mono);padding:2px 7px;border-radius:4px;background:rgba(0,229,176,.1);color:var(--accent);border:1px solid rgba(0,229,176,.2)}
+
+/* Stats */
+.stats{display:flex;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap}
+.stat{flex:1;min-width:100px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.85rem 1rem}
+.stat-val{font-size:1.4rem;font-weight:800;letter-spacing:-.03em;color:var(--accent)}
+.stat-label{font-size:.7rem;font-family:var(--mono);color:var(--muted);margin-top:2px}
+
+/* Empty */
+.empty{text-align:center;padding:3rem 1rem;color:var(--muted)}
+.empty-icon{font-size:3rem;opacity:.3;margin-bottom:1rem}
+.empty-text{font-size:.85rem;font-family:var(--mono)}
+
+/* Info box */
+.info-box{padding:.75rem 1rem;border-radius:8px;font-size:.75rem;font-family:var(--mono);border-left:3px solid;margin-bottom:1rem;line-height:1.6}
+.info-box.security{background:rgba(0,229,176,.06);border-color:var(--accent);color:var(--muted)}
+.info-box.warn{background:rgba(255,171,0,.06);border-color:var(--warn);color:var(--muted)}
+.info-box.danger{background:rgba(255,69,96,.06);border-color:var(--danger);color:var(--muted)}
+
+/* Password strength */
+.strength{margin-top:.4rem;display:flex;gap:3px}
+.strength-bar{flex:1;height:2px;border-radius:1px;background:var(--border);transition:background .3s}
+
+/* Password modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;width:100%;max-width:380px}
+.modal-title{font-size:1rem;font-weight:700;margin-bottom:1.25rem;display:flex;align-items:center;gap:8px}
+.modal-actions{display:flex;gap:.5rem;margin-top:1rem}
+
+/* Login */
+.login-overlay{position:fixed;inset:0;z-index:500;background:var(--bg);display:flex;align-items:center;justify-content:center}
+.login-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2.5rem;width:100%;max-width:400px}
+.login-logo{text-align:center;margin-bottom:2rem}
+.login-logo .logo-icon{width:52px;height:52px;border-radius:14px;font-size:26px;margin:0 auto 1rem}
+.login-title{font-size:1.6rem;font-weight:800;text-align:center;margin-bottom:.25rem}
+.login-sub{font-size:.75rem;font-family:var(--mono);color:var(--muted);text-align:center;margin-bottom:1.5rem}
+.auth-switch{text-align:center;margin-top:1rem;font-size:.75rem;font-family:var(--mono);color:var(--muted)}
+.auth-switch a{color:var(--accent);cursor:pointer;text-decoration:none}
+.auth-switch a:hover{text-decoration:underline}
+.divider{height:1px;background:var(--border);margin:1rem 0}
+
+/* Two col */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:640px){.two-col{grid-template-columns:1fr}}
+
+/* Panel */
+.panel{display:none}
+.panel.active{display:block}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.fade-up{animation:fadeUp .35s ease both}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(0,0,0,.25);border-top-color:#000;border-radius:50%;animation:spin .6s linear infinite}
+.spinner.light{border-color:rgba(255,255,255,.2);border-top-color:#fff}
+.pulsing{animation:pulse 1.5s ease-in-out infinite}
+</style>
+</head>
+<body>
+
+<!-- ════ PASSWORD MODAL (for decrypt download from vault) ════ -->
+<div class="modal-overlay" id="pwModal" style="display:none">
+  <div class="modal-box fade-up">
+    <div class="modal-title">🔓 Enter Vault Password</div>
+    <p style="font-size:.8rem;font-family:var(--mono);color:var(--muted);margin-bottom:1rem" id="pwModalDesc">Enter the password to decrypt and download this file.</p>
+    <div class="field">
+      <label>PASSWORD</label>
+      <div class="inp-wrap">
+        <input class="inp" type="password" id="pwModalInput" placeholder="••••••••" style="padding-right:2.5rem"/>
+        <button class="eye-btn" onclick="togglePw('pwModalInput',this)">👁</button>
+      </div>
+    </div>
+    <div class="info-box warn" style="margin-bottom:0">⚠️ Wrong password will fail — AES-GCM verifies integrity before decryption.</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" style="flex:1" id="pwModalConfirm">Decrypt & Download</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ LOGIN / REGISTER SCREEN ════ -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card fade-up">
+    <div class="login-logo">
+      <div class="logo-icon">🔒</div>
+      <div class="login-title">VAULT</div>
+      <div class="login-sub">zero-knowledge encrypted file storage</div>
+    </div>
+
+    <!-- Login Form -->
+    <div id="loginForm">
+      <div class="field">
+        <label>EMAIL</label>
+        <input class="inp" type="email" id="loginEmail" placeholder="you@example.com"/>
+      </div>
+      <div class="field">
+        <label>PASSWORD</label>
+        <div class="inp-wrap">
+          <input class="inp" type="password" id="loginPass" placeholder="••••••••" style="padding-right:2.5rem"/>
+          <button class="eye-btn" onclick="togglePw('loginPass',this)">👁</button>
+        </div>
+      </div>
+      <div class="info-box security">🔐 Files are encrypted server-side with AES-256-GCM. Your vault password is never stored.</div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()" id="loginBtn">Unlock Vault</button>
+      <div class="auth-switch">Don't have an account? <a onclick="showRegister()">Register →</a></div>
+    </div>
+
+    <!-- Register Form -->
+    <div id="registerForm" style="display:none">
+      <div class="field">
+        <label>NAME</label>
+        <input class="inp" id="regName" placeholder="Your name"/>
+      </div>
+      <div class="field">
+        <label>EMAIL</label>
+        <input class="inp" type="email" id="regEmail" placeholder="you@example.com"/>
+      </div>
+      <div class="field">
+        <label>PASSWORD</label>
+        <div class="inp-wrap">
+          <input class="inp" type="password" id="regPass" placeholder="Min. 8 characters" oninput="checkStrength(this,'regStr')" style="padding-right:2.5rem"/>
+          <button class="eye-btn" onclick="togglePw('regPass',this)">👁</button>
+        </div>
+        <div class="strength" id="regStr">
+          <div class="strength-bar"></div><div class="strength-bar"></div>
+          <div class="strength-bar"></div><div class="strength-bar"></div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doRegister()" id="regBtn">Create Account</button>
+      <div class="auth-switch">Already have an account? <a onclick="showLogin()">Login →</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ MAIN APP ════ -->
+<div class="app" id="appShell" style="display:none">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🔒</div>
+      VAULT
+    </div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="badge">AES-256-GCM</div>
+      <div class="badge" style="color:var(--accent2)">GOOGLE DRIVE</div>
+      <div class="user-pill" onclick="doLogout()">
+        <div class="avatar" id="avatarEl">?</div>
+        <span id="userLabel" style="font-size:.75rem">user</span>
+        <span style="color:var(--muted);font-size:.75rem">↩</span>
+      </div>
+    </div>
+  </header>
+
+  <nav>
+    <div class="tab active" id="tab-vault" onclick="switchTab('vault')">🗄 Vault</div>
+    <div class="tab" id="tab-converter" onclick="switchTab('converter')">⚡ Encrypt Converter</div>
+  </nav>
+
+  <main>
+
+    <!-- ═══ VAULT PANEL ═══ -->
+    <div class="panel active" id="panel-vault">
+      <div class="section-head fade-up" style="margin-bottom:1.5rem">
+        <div style="font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.25rem">Your <span style="color:var(--accent)">Vault</span></div>
+        <div style="font-size:.8rem;font-family:var(--mono);color:var(--muted)">// encrypted files stored on Google Drive · password never stored</div>
+      </div>
+
+      <div class="stats fade-up">
+        <div class="stat"><div class="stat-val" id="statCount">0</div><div class="stat-label">FILES</div></div>
+        <div class="stat"><div class="stat-val" id="statSize">0 B</div><div class="stat-label">TOTAL SIZE</div></div>
+        <div class="stat"><div class="stat-val">256</div><div class="stat-label">BIT KEY</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--accent2)">GCM</div><div class="stat-label">MODE</div></div>
+      </div>
+
+      <div class="two-col fade-up">
+
+        <!-- Upload -->
+        <div class="card">
+          <div class="card-title">Upload & Encrypt</div>
+
+          <div class="field">
+            <label>SELECT FILE</label>
+            <div class="drop-zone" id="dz1">
+              <input type="file" id="vaultFile" onchange="onFileSelect(this,'lbl1','dz1')"/>
+              <div class="drop-icon">📂</div>
+              <div class="drop-text" id="lbl1">Drop file or click to browse</div>
+              <div class="drop-sub">Any file · Max 50 MB</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>VAULT PASSWORD</label>
+            <div class="inp-wrap">
+              <input class="inp" type="password" id="vaultPass" placeholder="Password to encrypt this file" oninput="checkStrength(this,'str1')" style="padding-right:2.5rem"/>
+              <button class="eye-btn" onclick="togglePw('vaultPass',this)">👁</button>
+            </div>
+            <div class="strength" id="str1">
+              <div class="strength-bar"></div><div class="strength-bar"></div>
+              <div class="strength-bar"></div><div class="strength-bar"></div>
+            </div>
+          </div>
+
+          <div class="info-box security">💡 File is encrypted on the server with AES-256-GCM, then stored on Google Drive. Your password is discarded immediately after key derivation.</div>
+
+          <div class="progress-wrap" id="upProg">
+            <div class="progress-label"><span class="pulsing" id="upStep">Uploading...</span><span id="upPct">0%</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="upFill"></div></div>
+          </div>
+
+          <button class="btn btn-primary btn-full" style="margin-top:.75rem" onclick="doUpload()" id="upBtn">
+            🔒 Encrypt & Store to Drive
+          </button>
+        </div>
+
+        <!-- File list -->
+        <div class="card">
+          <div class="card-title" style="justify-content:space-between">
+            <span style="display:flex;align-items:center;gap:8px">
+              <span style="width:3px;height:12px;background:var(--accent);border-radius:2px;display:block"></span>
+              Stored Files
+            </span>
+            <button class="btn btn-ghost" style="padding:.3rem .7rem;font-size:.7rem" onclick="loadFiles()">↻ Refresh</button>
+          </div>
+          <div id="fileList">
+            <div class="empty"><div class="empty-icon">🗄️</div><div class="empty-text">Loading...</div></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══ CONVERTER PANEL ═══ -->
+    <div class="panel" id="panel-converter">
+      <div class="fade-up" style="margin-bottom:1.5rem">
+        <div style="font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.25rem">Encrypt <span style="color:var(--accent2)">Converter</span></div>
+        <div style="font-size:.8rem;font-family:var(--mono);color:var(--muted)">// convert any file to .vault · or recover original file from .vault</div>
+      </div>
+
+      <div class="two-col fade-up">
+
+        <!-- Decrypt card -->
+        <div class="card">
+          <div class="card-title">Decrypt .vault → Original File</div>
+
+          <div class="field">
+            <label>ENCRYPTED FILE (.vault)</label>
+            <div class="drop-zone" id="dz2">
+              <input type="file" id="decFile" accept=".vault,.enc" onchange="onFileSelect(this,'lbl2','dz2')"/>
+              <div class="drop-icon">🔐</div>
+              <div class="drop-text" id="lbl2">Drop .vault file here</div>
+              <div class="drop-sub">Accepts .vault or .enc files</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>ORIGINAL FILENAME (optional)</label>
+            <input class="inp" id="decOrigName" placeholder="e.g. report.pdf (auto-detected if blank)"/>
+          </div>
+
+          <div class="field">
+            <label>DECRYPTION PASSWORD</label>
+            <div class="inp-wrap">
+              <input class="inp" type="password" id="decPass" placeholder="Password used during encryption" style="padding-right:2.5rem"/>
+              <button class="eye-btn" onclick="togglePw('decPass',this)">👁</button>
+            </div>
+          </div>
+
+          <div class="info-box warn">⚠️ Wrong password = authentication error. GCM verifies data integrity before decryption.</div>
+
+          <div class="progress-wrap" id="decProg">
+            <div class="progress-label"><span class="pulsing" id="decStep">Decrypting...</span><span id="decPct">0%</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="decFill"></div></div>
+          </div>
+
+          <button class="btn btn-secondary btn-full" style="margin-top:.75rem" onclick="doDecrypt()" id="decBtn">
+            🔓 Decrypt & Download
+          </button>
+        </div>
+
+        <!-- Encrypt card -->
+        <div class="card">
+          <div class="card-title">Encrypt Any File → .vault</div>
+
+          <div class="field">
+            <label>FILE TO ENCRYPT</label>
+            <div class="drop-zone" id="dz3">
+              <input type="file" id="encFile" onchange="onFileSelect(this,'lbl3','dz3')"/>
+              <div class="drop-icon">📄</div>
+              <div class="drop-text" id="lbl3">Drop any file here</div>
+              <div class="drop-sub">Outputs encrypted .vault file</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>ENCRYPTION PASSWORD</label>
+            <div class="inp-wrap">
+              <input class="inp" type="password" id="encPass" placeholder="Choose a strong password" oninput="checkStrength(this,'str2')" style="padding-right:2.5rem"/>
+              <button class="eye-btn" onclick="togglePw('encPass',this)">👁</button>
+            </div>
+            <div class="strength" id="str2">
+              <div class="strength-bar"></div><div class="strength-bar"></div>
+              <div class="strength-bar"></div><div class="strength-bar"></div>
+            </div>
+          </div>
+
+          <div class="progress-wrap" id="encProg">
+            <div class="progress-label"><span class="pulsing" id="encStep">Encrypting...</span><span id="encPct">0%</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="encFill"></div></div>
+          </div>
+
+          <button class="btn btn-primary btn-full" style="margin-top:.75rem" onclick="doEncrypt()" id="encBtn">
+            🔒 Encrypt → Download .vault
+          </button>
+
+          <div class="info-box security" style="margin-top:1rem">
+            <strong style="color:var(--accent)">Server-side encryption format:</strong><br/>
+            <code>[salt:32][iv:12][authTag:16][ciphertext:N]</code><br/>
+            PBKDF2 · 310,000 iterations · SHA-256
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════
+const API = '';   // Same origin — backend serves frontend
+let accessToken  = localStorage.getItem('vault_access')  || '';
+let refreshToken = localStorage.getItem('vault_refresh') || '';
+let currentUser  = null;
+let pendingDecryptFileId = null;
+
+// ══════════════════════════════════════════
+// API HELPER
+// ══════════════════════════════════════════
+async function api(method, path, body, isFormData) {
+  const headers = {};
+  if (accessToken) headers['Authorization'] = 'Bearer ' + accessToken;
+  if (!isFormData) headers['Content-Type'] = 'application/json';
+
+  const opts = { method, headers };
+  if (body) opts.body = isFormData ? body : JSON.stringify(body);
+
+  let res = await fetch(API + path, opts);
+
+  // Auto-refresh token on 401
+  if (res.status === 401 && refreshToken) {
+    const r = await fetch(API + '/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken })
+    });
+    if (r.ok) {
+      const t = await r.json();
+      accessToken  = t.accessToken;
+      refreshToken = t.refreshToken;
+      localStorage.setItem('vault_access', accessToken);
+      localStorage.setItem('vault_refresh', refreshToken);
+      headers['Authorization'] = 'Bearer ' + accessToken;
+      opts.headers = headers;
+      res = await fetch(API + path, opts);
+    } else {
+      doLogout();
+      return null;
+    }
+  }
+
+  return res;
+}
+
+async function apiJson(method, path, body) {
+  const res = await api(method, path, body);
+  if (!res) return null;
+  return res.json();
+}
+
+// ══════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════
+function showRegister() {
+  document.getElementById('loginForm').style.display    = 'none';
+  document.getElementById('registerForm').style.display = 'block';
+}
+function showLogin() {
+  document.getElementById('loginForm').style.display    = 'block';
+  document.getElementById('registerForm').style.display = 'none';
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPass').value;
+  if (!email || !pass) { toast('Email and password required', 'error'); return; }
+
+  const btn = document.getElementById('loginBtn');
+  btn.innerHTML = '<div class="spinner"></div> Unlocking...';
+  btn.disabled  = true;
+
+  const res  = await fetch(API + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: pass })
+  });
+  const data = await res.json();
+
+  btn.innerHTML = 'Unlock Vault';
+  btn.disabled  = false;
+
+  if (!res.ok) { toast(data.error || 'Login failed', 'error'); return; }
+
+  setSession(data);
+}
+
+async function doRegister() {
+  const name  = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass  = document.getElementById('regPass').value;
+  if (!email || !pass) { toast('Email and password required', 'error'); return; }
+  if (pass.length < 8) { toast('Password must be at least 8 characters', 'error'); return; }
+
+  const btn = document.getElementById('regBtn');
+  btn.innerHTML = '<div class="spinner"></div> Creating...';
+  btn.disabled  = true;
+
+  const res  = await fetch(API + '/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: pass, name })
+  });
+  const data = await res.json();
+
+  btn.innerHTML = 'Create Account';
+  btn.disabled  = false;
+
+  if (!res.ok) { toast(data.error || 'Registration failed', 'error'); return; }
+  setSession(data);
+}
+
+function setSession(data) {
+  currentUser  = data.user;
+  accessToken  = data.accessToken;
+  refreshToken = data.refreshToken;
+  localStorage.setItem('vault_access',  accessToken);
+  localStorage.setItem('vault_refresh', refreshToken);
+
+  document.getElementById('userLabel').textContent  = currentUser.email;
+  document.getElementById('avatarEl').textContent   = currentUser.name[0].toUpperCase();
+  document.getElementById('loginOverlay').style.display = 'none';
+  document.getElementById('appShell').style.display = 'flex';
+  toast('Vault unlocked 🔓', 'success');
+  loadFiles();
+}
+
+function doLogout() {
+  accessToken  = '';
+  refreshToken = '';
+  currentUser  = null;
+  localStorage.removeItem('vault_access');
+  localStorage.removeItem('vault_refresh');
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('appShell').style.display     = 'none';
+  document.getElementById('loginEmail').value = '';
+  document.getElementById('loginPass').value  = '';
+}
+
+// ══════════════════════════════════════════
+// VAULT — UPLOAD
+// ══════════════════════════════════════════
+async function doUpload() {
+  const file = document.getElementById('vaultFile').files[0];
+  const pass = document.getElementById('vaultPass').value;
+  if (!file) { toast('Please select a file', 'error'); return; }
+  if (!pass) { toast('Please enter a vault password', 'error'); return; }
+  if (pass.length < 4) { toast('Password too short', 'error'); return; }
+
+  const btn = document.getElementById('upBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Uploading...';
+  showProg('upProg', 'upFill', 'upStep', 'upPct');
+
+  try {
+    await fakeProg('upFill','upPct','upStep',[
+      [20,'Reading file...'],
+      [50,'Sending to server...'],
+      [75,'Encrypting (AES-256-GCM)...'],
+      [90,'Uploading to Google Drive...'],
+      [100,'Done!']
+    ]);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('password', pass);
+
+    const res  = await api('POST', '/api/vault/upload', fd, true);
+    const data = await res.json();
+
+    if (!res.ok) { toast(data.error || 'Upload failed', 'error'); return; }
+
+    toast(`${file.name} encrypted & stored on Drive 🔒`, 'success');
+    document.getElementById('vaultFile').value = '';
+    document.getElementById('vaultPass').value = '';
+    document.getElementById('lbl1').textContent = 'Drop file or click to browse';
+    document.getElementById('lbl1').classList.remove('file-selected');
+    document.getElementById('dz1').style.borderColor = '';
+    resetStrength('str1');
+    loadFiles();
+
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🔒 Encrypt & Store to Drive';
+    setTimeout(() => document.getElementById('upProg').classList.remove('show'), 2000);
+  }
+}
+
+// ══════════════════════════════════════════
+// VAULT — FILE LIST
+// ══════════════════════════════════════════
+async function loadFiles() {
+  const res  = await api('GET', '/api/vault/files');
+  if (!res || !res.ok) { renderFiles([]); return; }
+  const data = await res.json();
+  renderFiles(data.files || []);
+}
+
+function renderFiles(files) {
+  const el = document.getElementById('fileList');
+  // Stats
+  document.getElementById('statCount').textContent = files.length;
+  const total = files.reduce((s,f) => s + (f.size||0), 0);
+  document.getElementById('statSize').textContent  = fmtSize(total);
+
+  if (!files.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">🗄️</div><div class="empty-text">No files in vault yet</div></div>';
+    return;
+  }
+
+  el.innerHTML = '<div class="file-list">' + files.map(f => `
+    <div class="file-item">
+      <div class="file-icon">.${esc(f.ext||'?')}</div>
+      <div class="file-info">
+        <div class="file-name">${esc(f.originalName)}</div>
+        <div class="file-meta">${fmtSize(f.size)} · ${fmtDate(f.uploadedAt)} · <span class="lock-badge">🔒 AES-256</span></div>
+      </div>
+      <div class="file-actions">
+        <button class="icon-btn" title="Download encrypted (.vault)" onclick="downloadEncrypted('${f.id}','${esc(f.originalName)}')">⬇</button>
+        <button class="icon-btn" title="Decrypt & download original" onclick="openDecryptModal('${f.id}','${esc(f.originalName)}')">🔓</button>
+        <button class="icon-btn del" title="Delete from vault & Drive" onclick="deleteFile('${f.id}','${esc(f.originalName)}')">🗑</button>
+      </div>
+    </div>
+  `).join('') + '</div>';
+}
+
+async function downloadEncrypted(fileId, name) {
+  toast('Downloading encrypted file...', 'info');
+  const res = await api('GET', `/api/vault/files/${fileId}/download`);
+  if (!res || !res.ok) { toast('Download failed', 'error'); return; }
+  const blob = await res.blob();
+  triggerDownload(blob, name + '.vault');
+  toast(`Downloaded ${name}.vault (encrypted) ✓`, 'success');
+}
+
+function openDecryptModal(fileId, name) {
+  pendingDecryptFileId = fileId;
+  document.getElementById('pwModalDesc').textContent = `Enter password to decrypt "${name}"`;
+  document.getElementById('pwModalInput').value = '';
+  document.getElementById('pwModal').style.display = 'flex';
+  document.getElementById('pwModalConfirm').onclick = () => doDecryptFromVault(fileId, name);
+  setTimeout(() => document.getElementById('pwModalInput').focus(), 100);
+}
+
+function closeModal() {
+  document.getElementById('pwModal').style.display = 'none';
+  pendingDecryptFileId = null;
+}
+
+async function doDecryptFromVault(fileId, name) {
+  const pass = document.getElementById('pwModalInput').value;
+  if (!pass) { toast('Please enter password', 'error'); return; }
+
+  const btn = document.getElementById('pwModalConfirm');
+  btn.innerHTML = '<div class="spinner"></div> Decrypting...';
+  btn.disabled = true;
+
+  try {
+    const res = await api('POST', `/api/vault/files/${fileId}/decrypt-download`,
+      { password: pass });
+
+    if (!res.ok) {
+      const d = await res.json();
+      toast(d.error || 'Decryption failed', 'error');
+      return;
+    }
+
+    const blob = await res.blob();
+    triggerDownload(blob, name);
+    toast(`Decrypted → ${name} ✓`, 'success');
+    closeModal();
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  } finally {
+    btn.innerHTML = 'Decrypt & Download';
+    btn.disabled  = false;
+  }
+}
+
+async function deleteFile(fileId, name) {
+  if (!confirm(`Delete "${name}" from vault and Google Drive?\n\nThis cannot be undone.`)) return;
+
+  const res = await api('DELETE', `/api/vault/files/${fileId}`);
+  if (!res || !res.ok) { toast('Delete failed', 'error'); return; }
+  toast(`${name} deleted from vault & Drive`, 'info');
+  loadFiles();
+}
+
+// ══════════════════════════════════════════
+// CONVERTER — DECRYPT
+// ══════════════════════════════════════════
+async function doDecrypt() {
+  const file     = document.getElementById('decFile').files[0];
+  const pass     = document.getElementById('decPass').value;
+  const origName = document.getElementById('decOrigName').value.trim();
+  if (!file) { toast('Please select a .vault file', 'error'); return; }
+  if (!pass) { toast('Please enter password', 'error'); return; }
+
+  const btn = document.getElementById('decBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner light"></div> Decrypting...';
+  showProg('decProg','decFill','decStep','decPct');
+
+  try {
+    await fakeProg('decFill','decPct','decStep',[
+      [30,'Reading encrypted file...'],
+      [60,'Sending to server...'],
+      [85,'Decrypting (AES-256-GCM)...'],
+      [100,'Done!']
+    ]);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('password', pass);
+    if (origName) fd.append('originalName', origName);
+
+    const res = await api('POST', '/api/converter/decrypt', fd, true);
+    if (!res.ok) {
+      const d = await res.json();
+      toast('❌ ' + (d.error || 'Decryption failed'), 'error');
+      return;
+    }
+
+    const blob = await res.blob();
+    const outName = origName || file.name.replace(/\.vault$/i, '') || 'decrypted_file';
+    triggerDownload(blob, outName);
+    toast(`Decrypted → ${outName} ✓`, 'success');
+
+    document.getElementById('decPass').value = '';
+    document.getElementById('decOrigName').value = '';
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🔓 Decrypt & Download';
+    setTimeout(() => document.getElementById('decProg').classList.remove('show'), 2000);
+  }
+}
+
+// ══════════════════════════════════════════
+// CONVERTER — ENCRYPT
+// ══════════════════════════════════════════
+async function doEncrypt() {
+  const file = document.getElementById('encFile').files[0];
+  const pass = document.getElementById('encPass').value;
+  if (!file) { toast('Please select a file', 'error'); return; }
+  if (!pass || pass.length < 4) { toast('Password too short', 'error'); return; }
+
+  const btn = document.getElementById('encBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Encrypting...';
+  showProg('encProg','encFill','encStep','encPct');
+
+  try {
+    await fakeProg('encFill','encPct','encStep',[
+      [30,'Sending file...'],
+      [65,'Encrypting (AES-256-GCM)...'],
+      [90,'Packaging...'],
+      [100,'Done!']
+    ]);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('password', pass);
+
+    const res = await api('POST', '/api/converter/encrypt', fd, true);
+    if (!res.ok) {
+      const d = await res.json();
+      toast(d.error || 'Encryption failed', 'error');
+      return;
+    }
+
+    const blob = await res.blob();
+    triggerDownload(blob, file.name + '.vault');
+    toast(`Encrypted → ${file.name}.vault ✓`, 'success');
+
+    document.getElementById('encPass').value = '';
+    document.getElementById('encFile').value = '';
+    document.getElementById('lbl3').textContent = 'Drop any file here';
+    document.getElementById('lbl3').classList.remove('file-selected');
+    resetStrength('str2');
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🔒 Encrypt → Download .vault';
+    setTimeout(() => document.getElementById('encProg').classList.remove('show'), 2000);
+  }
+}
+
+// ══════════════════════════════════════════
+// UI HELPERS
+// ══════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+function onFileSelect(input, labelId, zoneId) {
+  const lbl = document.getElementById(labelId);
+  const dz  = document.getElementById(zoneId);
+  if (input.files[0]) {
+    lbl.textContent = input.files[0].name;
+    lbl.classList.add('file-selected');
+    dz.style.borderColor = 'var(--accent)';
+    dz.style.background  = 'rgba(0,229,176,.04)';
+  }
+}
+
+function togglePw(id, btn) {
+  const el = document.getElementById(id);
+  if (el.type === 'password') { el.type = 'text'; btn.textContent = '🙈'; }
+  else { el.type = 'password'; btn.textContent = '👁'; }
+}
+
+function checkStrength(input, barId) {
+  const v = input.value;
+  const bars = document.getElementById(barId).querySelectorAll('.strength-bar');
+  let score = 0;
+  if (v.length >= 6)  score++;
+  if (v.length >= 10) score++;
+  if (/[A-Z]/.test(v) && /[0-9]/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+  const colors = ['','#ff4560','#ffab00','#00e5b0','#00e5b0'];
+  bars.forEach((b, i) => {
+    b.style.background = i < score ? colors[score] : 'var(--border)';
+  });
+}
+
+function resetStrength(barId) {
+  document.getElementById(barId).querySelectorAll('.strength-bar')
+    .forEach(b => b.style.background = 'var(--border)');
+}
+
+function showProg(wrapId, fillId, stepId, pctId) {
+  document.getElementById(wrapId).classList.add('show');
+  document.getElementById(fillId).style.width = '0%';
+  document.getElementById(pctId).textContent  = '0%';
+}
+
+async function fakeProg(fillId, pctId, stepId, steps) {
+  for (const [pct, label] of steps) {
+    document.getElementById(fillId).style.width = pct + '%';
+    document.getElementById(pctId).textContent  = pct + '%';
+    document.getElementById(stepId).textContent = label;
+    await new Promise(r => setTimeout(r, 150 + Math.random() * 200));
+  }
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  const icons = { success: '✓', error: '✕', info: 'ℹ' };
+  el.className = 'toast ' + type;
+  el.innerHTML = `<span>${icons[type]||'ℹ'}</span><span>${msg}</span>`;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function fmtSize(b) {
+  if (!b) return '0 B';
+  if (b < 1024) return b + ' B';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  return (b/1024/1024).toFixed(1) + ' MB';
+}
+
+function fmtDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+}
+
+function esc(s) {
+  return String(s||'').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// Drag and drop
+['dz1','dz2','dz3'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove('drag');
+    const fi = el.querySelector('input[type=file]');
+    if (e.dataTransfer.files[0]) {
+      const dt = new DataTransfer();
+      dt.items.add(e.dataTransfer.files[0]);
+      fi.files = dt.files;
+      fi.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+});
+
+// Enter key on modal
+document.getElementById('pwModalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && pendingDecryptFileId) {
+    document.getElementById('pwModalConfirm').click();
+  }
+});
+
+// ── Auto-login if tokens exist ────────────────────────────────
+(async () => {
+  if (!accessToken) { return; }
+  const res = await fetch(API + '/api/vault/files', {
+    headers: { 'Authorization': 'Bearer ' + accessToken }
+  });
+  if (res.ok) {
+    // Token valid — try to get user info via refresh
+    const rr = await fetch(API + '/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken })
+    });
+    if (rr.ok) {
+      const t = await rr.json();
+      accessToken  = t.accessToken;
+      refreshToken = t.refreshToken;
+      localStorage.setItem('vault_access',  accessToken);
+      localStorage.setItem('vault_refresh', refreshToken);
+    }
+    // Show app shell with stored email
+    const storedEmail = localStorage.getItem('vault_email') || 'user';
+    document.getElementById('userLabel').textContent = storedEmail;
+    document.getElementById('avatarEl').textContent  = storedEmail[0].toUpperCase();
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('appShell').style.display     = 'flex';
+    const data = await res.json();
+    renderFiles(data.files || []);
+  } else {
+    localStorage.removeItem('vault_access');
+    localStorage.removeItem('vault_refresh');
+    accessToken  = '';
+    refreshToken = '';
+  }
+})();
+
+// Save email on login for auto-login display
+const origSetSession = setSession;
+window.setSession = function(data) {
+  localStorage.setItem('vault_email', data.user.email);
+  origSetSession(data);
+};
+</script>
+</body>
+</html>
